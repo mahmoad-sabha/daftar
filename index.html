@@ -182,3 +182,25 @@ $('out').onclick=()=>auth.signOut();
 </script>
 </body>
 </html>
+<script>
+new MutationObserver(()=>{
+ const sorted=[...c].sort((x,y)=>x.done-y.done||x.due.localeCompare(y.due));
+ [...$('clist').children].forEach((li,i)=>{
+  const k=sorted[i];
+  if(!k||k.done)return;
+  const b=el('button','تذكير واتساب');
+  b.onclick=()=>{
+   let ph=k.ph||p[k.n];
+   if(!ph){
+    ph=digits(prompt('رقم الواتساب مع رمز البلد، مثل 97259...')||'').replace(/\D/g,'').replace(/^00/,'');
+    if(!ph)return;
+    if(ph[0]=='0'||ph.length<10)return say('اكتب الرقم مع رمز البلد وبدون الصفر.');
+    k.ph=ph;save('انحفظ الرقم.');
+   }
+   const text='مرحبا '+k.n+'، تذكير ودّي من '+(s.shop||'المحل')+': شيك'+(k.no?' رقم '+k.no:'')+' بقيمة '+money(k.a)+' تاريخ استحقاقه '+k.due.split('-').reverse().join('/')+'.';
+   window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(text),'_blank');
+  };
+  li.append(b);
+ });
+}).observe($('clist'),{childList:true});
+</script>

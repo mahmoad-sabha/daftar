@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دفتر الديون</title>
+<link rel="apple-touch-icon" href="IMG_7351.png"><link rel="icon" href="IMG_7351.png">
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef4f1;--card:#fff;--ink:#14332b;--line:#bcd3ca;--owe:#b3261e;--paid:#13795b;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#10201b;--card:#172d26;--ink:#e3f1ec;--line:#2f4d43;--owe:#ff8a80;--paid:#6fd3ae;color-scheme:dark}}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Alexandria,Tahoma,sans-serif}
+main{max-width:32rem;margin:auto;padding:1rem}
+h1{font-size:1.4rem;margin:0}
+.big{font-size:1.8rem;font-weight:700;border-bottom:4px double var(--line);padding-bottom:.6rem;margin-bottom:.8rem}
+input,button,select,textarea{font:inherit;font-size:1rem;padding:.7rem;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-width:0}
+input,select,textarea{width:100%;box-sizing:border-box;margin-bottom:.5rem}
+.row{display:flex;gap:.5rem;margin-bottom:.5rem}
+.row button{flex:1}
+button{cursor:pointer;font-weight:700}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem}
+#menu button{display:block;width:100%;margin-bottom:.3rem}
+ul{list-style:none;padding:0}
+li{display:flex;justify-content:space-between;gap:.5rem;padding:.8rem 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main id="login"><h1>دفتر الديون</h1><br>
+<input id="em" type="email" placeholder="الإيميل"><input id="pw" type="password" placeholder="كلمة السر">
+<div class="row"><button id="in">دخول</button><button id="up">حساب جديد</button></div><p id="err"></p></main>
+
+<main id="app" hidden>
+<header><h1 id="ttl">قائمة الديون</h1><button id="dots" aria-label="القائمة">⋮</button></header>
+<div id="menu" hidden><button data-v="debts">قائمة الديون</button><button data-v="checks">قائمة الشيكات</button><button data-v="settings">الإعدادات</button><button id="out">تسجيل خروج</button></div>
+<p id="msg" role="status"></p>
+
+<section id="debts">
+<div>المستحق لك</div><div id="total" class="big"></div>
+<input id="n" placeholder="اسم العميل"><input id="ph" type="tel" placeholder="رقم واتساب مثل 97259...">
+<input id="a" inputmode="decimal" placeholder="المبلغ ₪"><input id="note" placeholder="ملاحظة (شو أخد)">
+<div class="row"><button id="add" style="color:var(--owe)">سجّل دين</button><button id="pay" style="color:var(--paid)">سجّل دفعة</button></div>
+<div id="cust" hidden><h2 id="cname"></h2><ul id="hist"></ul>
+<div class="row"><button id="wa">تذكير واتساب</button><button id="undo">احذف آخر حركة</button></div></div>
+<input id="q" type="search" placeholder="🔍 بحث عن عميل">
+<ul id="list"></ul>
+</section>
+
+<section id="checks" hidden>
+<div id="ctotal" class="big" style="font-size:1.1rem"></div>
+<select id="dir"><option value="in">شيك إلي</option><option value="out">شيك عليّ</option></select>
+<input id="cn" placeholder="الاسم"><input id="ca" inputmode="decimal" placeholder="المبلغ ₪">
+<label for="due">تاريخ الاستحقاق</label><input id="due" type="date">
+<input id="no" inputmode="numeric" placeholder="رقم الشيك">
+<div class="row"><button id="cadd">أضف شيك</button></div>
+<ul id="clist"></ul>
+</section>
+
+<section id="settings" hidden>
+<label for="shop">اسم المحل</label><input id="shop">
+<label for="tpl">رسالة الواتساب (اترك {الاسم} و {المبلغ} و {المحل})</label><textarea id="tpl" rows="4"></textarea>
+<div class="row"><button id="sset">احفظ</button></div>
+</section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyCW1eRAsFcMYc9pb1sFUKTh24pzHYxB3KY",authDomain:"daftar-duyoon-7438f.firebaseapp.com",projectId:"daftar-duyoon-7438f",storageBucket:"daftar-duyoon-7438f.firebasestorage.app",messagingSenderId:"794559226232",appId:"1:794559226232:web:c55b049a7ef8768472a88d"});
+const auth=firebase.auth(),db=firebase.firestore();
+db.enablePersistence().catch(()=>{});
+const $=id=>document.getElementById(id);
+const DEF='مرحبا {الاسم}، تذكير ودّي من {المحل}: الرصيد المستحق {المبلغ}. شكرًا.';
+let d,p,c,s,sel,ref,stop,ready;
+const reset=()=>{d=Object.create(null);p=Object.create(null);c=[];s={shop:'',tpl:DEF};sel='';ready=false};
+const digits=v=>v.replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace('٫','.').trim();
+const round=v=>Math.round(v*100)/100;
+const sum=h=>round(h.reduce((t,x)=>t+x[0],0));
+const money=v=>round(v)+' ₪';
+const label=v=>v>0?'عليه '+money(v):v<0?'له '+money(-v):'خالص';
+const say=m=>{$('msg').textContent=m};
+function el(tag,text,color){const e=document.createElement(tag);e.textContent=text;if(color)e.style.color=color;return e}
+function row(a,b,plus){const li=el('li','');li.append(el('span',a),el('b',b,plus?'var(--owe)':'var(--paid)'));return li}
+function save(m){
+ say(m);
+ ref.set({data:JSON.stringify(d),phones:JSON.stringify(p),cheques:JSON.stringify(c),settings:JSON.stringify(s)}).catch(()=>say('تعذّر الحفظ.'));
+ draw();
+}
+function draw(){
+ $('list').textContent=$('hist').textContent=$('clist').textContent='';
+ let total=0;const q=$('q').value.trim();
+ for(const [n,h] of Object.entries(d)){
+  const v=sum(h);if(v>0)total+=v;
+  if(!n.includes(q))continue;
+  const li=row(n,label(v),v>0);
+  li.onclick=()=>{sel=n;$('n').value=n;$('ph').value=p[n]||'';draw();$('cust').scrollIntoView()};
+  $('list').append(li);
+ }
+ $('total').textContent=money(total);
+ $('cust').hidden=!d[sel];
+ if(d[sel]){$('cname').textContent=sel+': '+label(sum(d[sel]));
+  for(const [v,date,note] of d[sel])$('hist').append(row(date+(note?' - '+note:''),(v>0?'دين ':'دفعة ')+money(Math.abs(v)),v>0))}
+ const t={in:0,out:0},today=new Date(new Date().toDateString());
+ for(const k of [...c].sort((x,y)=>x.done-y.done||x.due.localeCompare(y.due))){
+  if(!k.done)t[k.dir]+=k.a;
+  const days=Math.round((new Date(k.due+'T00:00')-today)/864e5);
+  const when=k.done?'تم صرفه':days<0?'متأخر':days==0?'اليوم':'باقي '+days+' يوم';
+  const li=row((k.dir=='in'?'إلي: ':'عليّ: ')+k.n+(k.no?' (#'+k.no+')':''),money(k.a),k.dir=='out');
+  const info=el('small',k.due+' • '+when,!k.done&&days<=3?'var(--owe)':'');info.style.width='100%';
+  const ok=el('button',k.done?'رجّعه':'تم صرفه'),del=el('button','حذف');
+  ok.onclick=()=>{k.done=!k.done;save('تم.')};
+  del.onclick=()=>{if(confirm('متأكد بدك تحذف الشيك؟')){c.splice(c.indexOf(k),1);save('انحذف.')}};
+  li.append(info,ok,del);$('clist').append(li);
+ }
+ $('ctotal').textContent='شيكات إلي: '+money(t.in)+' | عليّ: '+money(t.out);
+}
+function show(v){
+ for(const x of ['debts','checks','settings'])$(x).hidden=x!=v;
+ $('ttl').textContent={debts:'قائمة الديون',checks:'قائمة الشيكات',settings:'الإعدادات'}[v];
+ $('menu').hidden=true;say('');
+}
+$('dots').onclick=()=>{$('menu').hidden=!$('menu').hidden};
+for(const b of document.querySelectorAll('[data-v]'))b.onclick=()=>show(b.dataset.v);
+const notReady=()=>{if(!ready)say('لسه بنحمّل، تأكد من الإنترنت.');return !ready};
+function go(sign){
+ if(notReady())return;
+ const n=$('n').value.trim(),a=Number(digits($('a').value)),ph=digits($('ph').value).replace(/\D/g,'').replace(/^00/,'');
+ if(!n||!(a>0))return say('اكتب الاسم ومبلغ صحيح.');
+ if(ph&&(ph[0]=='0'||ph.length<10))return say('اكتب الرقم مع رمز البلد وبدون الصفر.');
+ (d[n]=d[n]||[]).push([sign*a,new Date().toLocaleDateString('en-GB'),$('note').value.trim()]);
+ if(ph)p[n]=ph;
+ sel=n;$('a').value=$('note').value='';save('تم التسجيل.');
+}
+$('add').onclick=()=>go(1);$('pay').onclick=()=>go(-1);
+$('q').oninput=draw;
+$('n').oninput=()=>{$('ph').value=p[$('n').value.trim()]||''};
+$('undo').onclick=()=>{
+ if(!confirm('متأكد بدك تحذف آخر حركة لـ '+sel+'؟'))return;
+ d[sel].pop();if(!d[sel].length){delete d[sel];delete p[sel]}save('انحذفت.');
+};
+$('wa').onclick=()=>{
+ const v=sum(d[sel]);
+ if(v<=0)return say('ما عليه دين.');
+ if(!p[sel])return say('هاد العميل ما إله رقم. سجّل له حركة مع الرقم.');
+ const text=s.tpl.split('{الاسم}').join(sel).split('{المبلغ}').join(money(v)).split('{المحل}').join(s.shop||'المحل');
+ window.open('https://wa.me/'+p[sel]+'?text='+encodeURIComponent(text),'_blank');
+};
+$('cadd').onclick=()=>{
+ if(notReady())return;
+ const n=$('cn').value.trim(),a=Number(digits($('ca').value)),due=$('due').value;
+ if(!n||!(a>0)||!due)return say('اكتب الاسم والمبلغ والتاريخ.');
+ c.push({n,a,due,no:digits($('no').value),dir:$('dir').value,done:false});
+ $('cn').value=$('ca').value=$('due').value=$('no').value='';save('انضاف الشيك.');
+};
+$('sset').onclick=()=>{
+ if(notReady())return;
+ s={shop:$('shop').value.trim(),tpl:$('tpl').value.trim()||DEF};save('انحفظت الإعدادات.');
+};
+reset();
+auth.onAuthStateChanged(u=>{
+ if(stop)stop();stop=null;reset();draw();show('debts');
+ for(const i of document.querySelectorAll('#app input'))i.value='';
+ $('login').hidden=!!u;$('app').hidden=!u;
+ if(!u)return;
+ ref=db.collection('users').doc(u.uid);
+ stop=ref.onSnapshot({includeMetadataChanges:true},x=>{
+  if(!x.exists&&x.metadata.fromCache)return;
+  const o=x.data()||{};
+  d=Object.assign(Object.create(null),JSON.parse(o.data||'{}'));
+  p=Object.assign(Object.create(null),JSON.parse(o.phones||'{}'));
+  c=JSON.parse(o.cheques||'[]');
+  s=Object.assign({shop:'',tpl:DEF},JSON.parse(o.settings||'{}'));
+  if(!ready){$('shop').value=s.shop;$('tpl').value=s.tpl}
+  ready=true;draw();
+ },()=>say('تعذّر تحميل الدفتر.'));
+});
+const enter=f=>auth[f]($('em').value.trim(),$('pw').value).then(()=>{$('pw').value='';$('err').textContent=''}).catch(e=>{$('err').textContent='ما زبط: '+e.code});
+$('in').onclick=()=>enter('signInWithEmailAndPassword');
+$('up').onclick=()=>enter('createUserWithEmailAndPassword');
+$('out').onclick=()=>auth.signOut();
+</script>
+</body>
+</html>

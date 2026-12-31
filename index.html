@@ -204,3 +204,20 @@ new MutationObserver(()=>{
  });
 }).observe($('clist'),{childList:true});
 </script>
+<script>
+(()=>{
+ const year=new Date().getFullYear();
+ const test=location.hash==='#test';
+ let seen;
+ try{seen=localStorage.getItem('greetYear')}catch(e){}
+ if(!test&&seen==year)return;
+ const box=document.createElement('div');
+ box.style.cssText='position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.75);padding:1.5rem';
+ box.innerHTML='<div style="background:var(--card);color:var(--ink);border-radius:16px;padding:2rem 1.5rem;text-align:center;max-width:20rem"><div style="font-size:3rem">🎉🌙✨</div><h2>كل عام وأنت بخير</h2><p>اللهم اجعلها سنة مليئة بالخير والبركة والرزق الواسع</p><button style="width:100%">آمين</button></div>';
+ box.querySelector('button').onclick=()=>{
+  if(!test){try{localStorage.setItem('greetYear',year)}catch(e){}}
+  box.remove();
+ };
+ document.body.append(box);
+})();
+</script>

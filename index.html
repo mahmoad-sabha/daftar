@@ -221,3 +221,22 @@ new MutationObserver(()=>{
  document.body.append(box);
 })();
 </script>
+<script>
+(()=>{
+ const msgs=[
+  'صباح الخير، الله يرزقك رزق واسع ويبارك بشغلك 🌷',
+  'يوم جديد، رزق جديد. توكّل على الله ✨',
+  'الله يجعل يومك مليان خير وزباين طيبين 🤝',
+  'ابتسامتك للزبون أحلى دعاية لمحلك 😊',
+  'اللهم بارك لنا فيما رزقتنا 🤲',
+  'كل دين مسجّل هو حق محفوظ 📒',
+  'شد حيلك، تعبك اليوم خيره بكرا 💪'
+ ];
+ const now=new Date();
+ const day=Math.floor((now-now.getTimezoneOffset()*6e4)/864e5);
+ const box=document.createElement('p');
+ box.textContent=msgs[day%msgs.length];
+ box.style.cssText='background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.8rem;text-align:center';
+ document.querySelector('#app header').after(box);
+})();
+</script>

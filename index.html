@@ -240,3 +240,35 @@ new MutationObserver(()=>{
  document.querySelector('#app header').after(box);
 })();
 </script>
+<script>
+(()=>{
+ const stmt=el('button','📄 ابعت كشف حساب');
+ stmt.style.width='100%';
+ stmt.onclick=()=>{
+  if(!d[sel])return;
+  if(!p[sel])return say('هاد العميل ما إله رقم.');
+  const lines=d[sel].slice(-30).map(([v,date,note])=>date+' | '+(v>0?'دين ':'دفعة ')+money(Math.abs(v))+(note?' | '+note:''));
+  const text='كشف حساب '+sel+' من '+(s.shop||'المحل')+':\n\n'+lines.join('\n')+'\n\nالرصيد: '+label(sum(d[sel]));
+  window.open('https://wa.me/'+p[sel]+'?text='+encodeURIComponent(text),'_blank');
+ };
+ $('cust').append(stmt);
+
+ const back=el('button','💾 نسخة احتياطية (Excel)');
+ back.style.width='100%';
+ back.onclick=async()=>{
+  if(!ready)return say('لسه بنحمّل.');
+  const cell=v=>{let t=String(v??'');if(typeof v=='string'&&/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+  const rows=[['النوع','الاسم','المبلغ','التاريخ','ملاحظة','الرقم']];
+  for(const [n,h] of Object.entries(d))for(const [v,date,note] of h)rows.push([v>0?'دين':'دفعة',n,Math.abs(v),date,note||'',p[n]||'']);
+  for(const k of c)rows.push([k.dir=='in'?'شيك إلي':'شيك عليّ',k.n,k.a,k.due,(k.no?'رقم '+k.no:'')+(k.done?' - تم صرفه':''),k.ph||p[k.n]||'']);
+  const file=new File(['\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],'daftar-backup.csv',{type:'text/csv'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   try{await navigator.share({files:[file]})}catch(e){}
+   return;
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(file);a.download=file.name;a.click();
+ };
+ $('settings').append(back);
+})();
+</script>
